@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#3182ce">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>KYK Asset Master</title>
+    
+    <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/2984/2984292.png">
+    <link rel="manifest" href="data:application/manifest+json;base64,ewogICJuYW1lIjogIktZSyBBc3NldCBNYXN0ZXIiLAogICJzaG9ydF9uYW1lIjogIktZSyBBc3NldCIsCiAgInN0YXJ0X3VybCI6ICIuIiwKICAiZGlzcGxheSI6ICJzdGFuZGFsb25lIiwKICAiYmFja2dyb3VuZF9jb2xvciI6ICIjZjdmYWZjIiwKICAidGhlbWVfY29sb3IiOiAiIzMxODJjZSIsCiAgIm9yaWVudGF0aW9uIjogInBvcnRyYWl0IiwKICAiaWNvbnMiOiBbCiAgICB7CiAgICAgICJzcmMiOiAiaHR0cHM6Ly9jZG4taWNvbnMtcG5nLmZsYXRpY29uLmNvbS81MTIvMjk4NC8yOTg0MjkyLnBuZyIsCiAgICAgICJzaXplcyI6ICI1MTJ4NTEyIiwKICAgICAgInR5cGUiOiAiaW1hZ2UvcG5nIgogICAgfQogIF0KfQ==">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    
+    <style>
+        :root { 
+            --primary: #3182ce; --success: #2f855a; --standby: #38b2ac; 
+            --warning: #ed8936; --danger: #e53e3e; --obsolete: #718096; --bg: #f7fafc; 
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg); padding: 15px; color: #2d3748; padding-bottom: 40px; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .header { display: flex; justify-content: space-between; align-items: start; border-bottom: 2px solid #edf2f7; padding-bottom: 15px; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+        
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 25px; }
+        .stat-card { background: white; border: 1px solid #e2e8f0; padding: 10px; border-radius: 8px; text-align: center; border-top: 4px solid #cbd5e0; }
+        .stat-card h3 { font-size: 9px; text-transform: uppercase; color: #718096; margin-bottom: 4px; }
+        .stat-card p { font-size: 20px; font-weight: 800; }
+        .s-total { border-top-color: var(--primary); color: var(--primary); }
+        .s-inuse { border-top-color: var(--success); color: var(--success); }
+        .s-standby { border-top-color: var(--standby); color: var(--standby); }
+        .s-faulty { border-top-color: var(--danger); color: var(--danger); }
+        .s-repair { border-top-color: var(--warning); color: var(--warning); }
+        .s-obsolete { border-top-color: var(--obsolete); color: var(--obsolete); }
+        
+        .filter-section { background: #ebf4ff; padding: 15px; border-radius: 8px; margin-bottom: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; }
+        
+        .asset-card { display: flex; align-items: center; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 8px; gap: 12px; border-left: 5px solid #cbd5e0; background: white; }
+        .asset-id { font-family: monospace; font-weight: bold; background: #edf2f7; padding: 2px 5px; border-radius: 4px; font-size: 11px; color: var(--primary); }
+        
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 1000; align-items: center; justify-content: center; padding: 15px; }
+        .modal.active { display: flex; }
+        .modal-content { background: white; width: 100%; max-width: 500px; padding: 20px; border-radius: 12px; max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        
+        input, select, textarea { width: 100%; padding: 10px; border: 1px solid #cbd5e0; border-radius: 6px; margin-top: 5px; margin-bottom: 12px; font-size: 16px; /* Prevents iOS zoom */ }
+        label { font-size: 11px; font-weight: bold; color: #718096; text-transform: uppercase; }
+        
+        .btn { padding: 8px 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; transition: transform 0.1s; }
+        .btn:active { transform: scale(0.96); }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-pdf { background: #d63031; color: white; }
+        .btn-share { background: #2f855a; color: white; } 
+        .btn-view { background: #4a5568; color: white; }
+        .btn-edit { background: #ed8936; color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        
+        .qr-payload-box { background: #1a202c; color: #68d391; padding: 12px; border-radius: 6px; font-family: monospace; font-size: 11px; margin-top: 15px; white-space: pre-wrap; line-height: 1.4; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <div>
+            <h1 id="facNameDisplay">Hospital Name</h1>
+            <p id="facInfoDisplay" style="color:#718096; font-size: 13px;">Location | Level</p>
+        </div>
+        <div style="display:flex; gap:8px;">
+            <button class="btn btn-share" onclick="shareApp()">📤 Share App</button>
+            <button class="btn btn-pdf" onclick="openExportModal()">📄 PDF</button>
+            <button class="btn btn-primary" onclick="openFacModal()">⚙️ Settings</button>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card s-total"><h3>Total</h3><p id="countTotal">0</p></div>
+        <div class="stat-card s-inuse"><h3>In Use</h3><p id="countInUse">0</p></div>
+        <div class="stat-card s-standby"><h3>Standby</h3><p id="countStandby">0</p></div>
+        <div class="stat-card s-faulty"><h3>Faulty</h3><p id="countFaulty">0</p></div>
+        <div class="stat-card s-repair"><h3>Repair</h3><p id="countRepair">0</p></div>
+        <div class="stat-card s-obsolete"><h3>Obsolete</h3><p id="countObsolete">0</p></div>
+    </div>
+
+    <div class="filter-section">
+        <div>
+            <label>Location</label>
+            <select id="filterLoc" onchange="renderAssets()">
+                <option value="ALL">All Rooms</option>
+                <option>Store</option><option>Drug Store</option><option>Pharmacy</option>
+                <option>Consultation</option><option>MCH</option><option>OPD</option>
+                <option>Lab</option><option>Registry</option><option>Kitchen</option>
+                <optgroup label="Custom" id="customRoomFilterGroup"></optgroup>
+            </select>
+        </div>
+        <div>
+            <label>Category</label>
+            <select id="filterCat" onchange="renderAssets()">
+                <option value="ALL">All Categories</option>
+                <option value="MED">Medical Devices</option>
+                <option value="NMD">Non-Medical Devices</option>
+                <option value="ICT">Electronic/ICT</option>
+                <option value="CCE">Cold Chain</option>
+                <option value="FUR">Furniture</option>
+                <option value="TLS">Tools</option>
+            </select>
+        </div>
+        <div>
+            <label>Condition</label>
+            <select id="filterCond" onchange="renderAssets()">
+                <option value="ALL">All Conditions</option>
+                <option>Functional and in use</option>
+                <option>Functional and not in use</option>
+                <option>Faulty</option>
+                <option>Under repair</option>
+                <option>Obsolete</option>
+            </select>
+        </div>
+    </div>
+
+    <button class="btn btn-primary" onclick="openAssetModal('ADD')" style="padding:12px 18px; margin-bottom: 15px; width:100%;">➕ Add Assets</button>
+    <div id="assetList"></div>
+</div>
+
+<div id="exportModal" class="modal">
+    <div class="modal-content">
+        <h2 style="margin-bottom:15px; border-bottom:1px solid #eee; padding-bottom:10px;">Export Report</h2>
+        <label>Group By</label>
+        <select id="exportGroup">
+            <option value="NONE">No Grouping (Simple List)</option>
+            <option value="loc">Location</option>
+            <option value="cat">Category</option>
+            <option value="cond">Condition</option>
+        </select>
+        <button class="btn btn-pdf" style="width:100%; padding:12px; margin-top:10px;" onclick="generateEnhancedPDF()">Download PDF</button>
+        <button class="btn" style="width:100%; margin-top:10px;" onclick="closeModals()">Cancel</button>
+    </div>
+</div>
+
+<div id="viewModal" class="modal">
+    <div class="modal-content">
+        <h2 id="viewName" style="text-align: center;">Asset Details</h2>
+        <div style="text-align: center; margin: 10px 0;"><span id="viewId" class="asset-id">ID</span></div>
+        <div style="text-align:center; padding:10px;"><canvas id="qrCanvas"></canvas></div>
+        <div id="fullInfoView" style="font-size: 13px; background:#f7fafc; padding:12px; border-radius:8px; border:1px solid #edf2f7; line-height:1.6;">
+            <p><strong>Room:</strong> <span id="viewLoc"></span></p>
+            <p><strong>Model:</strong> <span id="viewModel"></span></p>
+            <p><strong>Serial:</strong> <span id="viewSerial"></span></p>
+            <p><strong>Status:</strong> <span id="viewStatus"></span></p>
+            <p><strong>Notes:</strong> <span id="viewNotesDisplay"></span></p>
+        </div>
+        <div class="qr-payload-box" id="qrPayloadPreview"></div>
+        <button class="btn btn-primary" style="width:100%; margin-top:15px;" onclick="closeModals()">Close</button>
+    </div>
+</div>
+
+<div id="assetModal" class="modal">
+    <div class="modal-content">
+        <h2 id="modalTitle">Register Asset</h2>
+        <input type="hidden" id="editIndex">
+        <div id="bulkFields">
+            <div style="display:flex; gap:10px;">
+                <div style="flex:2">
+                    <label>Room</label>
+                    <select id="inLoc" onchange="checkOtherRoom(this.value)">
+                        <option>Store</option><option>Drug Store</option><option>Pharmacy</option>
+                        <option>Consultation</option><option>MCH</option><option>OPD</option>
+                        <option value="OTHER">-- New Room --</option>
+                    </select>
+                </div>
+                <div style="flex:1" id="bulkQtyContainer"><label>Bulk Qty</label><input type="number" id="inQty" value="1" min="1"></div>
+            </div>
+            <div id="customRoomDiv" style="display:none;"><label>New Room Name</label><input type="text" id="inCustomLoc"></div>
+            <label>Category</label>
+            <select id="inCat">
+                <option value="MED">Medical Devices</option>
+                <option value="NMD">Non-Medical Devices</option>
+                <option value="ICT">Electronic/ICT</option>
+                <option value="CCE">Cold Chain</option>
+                <option value="FUR">Furniture</option>
+                <option value="TLS">Tools</option>
+            </select>
+        </div>
+        <label>Asset Name</label><input type="text" id="inName">
+        <div style="display:flex; gap:10px;">
+            <div style="flex:1"><label>Model</label><input type="text" id="inModel"></div>
+            <div style="flex:1"><label>Serial Number</label><input type="text" id="inSerial"></div>
+        </div>
+        <label>Condition</label>
+        <select id="inCond">
+            <option>Functional and in use</option><option>Functional and not in use</option>
+            <option>Faulty</option><option>Under repair</option><option>Obsolete</option>
+        </select>
+        <label>Notes</label><textarea id="inNotes"></textarea>
+        <button class="btn btn-primary" style="width:100%; padding:12px;" onclick="saveAsset()">Save Asset</button>
+        <button class="btn" style="width:100%; margin-top:10px;" onclick="closeModals()">Cancel</button>
+    </div>
+</div>
+
+<div id="facModal" class="modal">
+    <div class="modal-content">
+        <h2>Settings</h2>
+        <label>Facility Name</label><input type="text" id="inFacName">
+        <label>Location</label><input type="text" id="inFacLoc">
+        <label>Level</label>
+        <select id="inFacLevel"><option>Level 2</option><option>Level 3</option><option>Level 4</option><option>Level 5</option></select>
+        <label>Initials (3 chars)</label><input type="text" id="inFacInitials" maxlength="3">
+        <hr style="margin:20px 0; border:0; border-top:1px solid #eee;">
+        
+        <div style="background:#edf2f7; padding:15px; border-radius:8px; font-size:13px; color:#4a5568;">
+            <strong>📱 How to Install on Mobile:</strong><br>
+            1. Open this link in Chrome or Safari.<br>
+            2. Tap the browser menu (⋮ or Share icon).<br>
+            3. Select <strong>"Add to Home Screen"</strong>.<br>
+            4. It will work like a native app!
+        </div>
+        
+        <button class="btn btn-primary" style="width:100%; margin-top:15px;" onclick="saveFacility()">Save Profile</button>
+    </div>
+</div>
+
+<script>
+let assets = JSON.parse(localStorage.getItem('kyk_v20_db')) || [];
+let facility = JSON.parse(localStorage.getItem('kyk_v20_fac')) || { name: "Hospital", location: "Loc", level: "L4", initials: "FAC" };
+
+function checkOtherRoom(val) { document.getElementById('customRoomDiv').style.display = (val === 'OTHER') ? 'block' : 'none'; }
+
+// === SHARE APP FUNCTIONALITY ===
+async function shareApp() {
+    const htmlContent = "<!DOCTYPE html>" + document.documentElement.outerHTML;
+    const blob = new Blob([htmlContent], { type: 'text/html' });
+    const file = new File([blob], "KYK_Asset_Tool.html", { type: 'text/html' });
+
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+            await navigator.share({
+                files: [file],
+                title: 'KYK Asset Tool',
+                text: 'Here is the offline Asset Management Tool.'
+            });
+        } catch (err) { console.log("Share failed:", err); }
+    } else {
+        // Fallback for browsers that don't support direct file sharing
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = "KYK_Asset_Tool.html";
+        a.click();
+        alert("Tool downloaded! You can now send this file via WhatsApp/Email.");
+    }
+}
+
+function saveAsset() {
+    const idx = document.getElementById('editIndex').value;
+    const qty = parseInt(document.getElementById('inQty').value) || 1;
+    let loc = document.getElementById('inLoc').value;
+    if(loc === "OTHER") loc = document.getElementById('inCustomLoc').value.trim() || "Room";
+    const name = document.getElementById('inName').value, cat = document.getElementById('inCat').value,
+          cond = document.getElementById('inCond').value, model = document.getElementById('inModel').value,
+          serial = document.getElementById('inSerial').value, notes = document.getElementById('inNotes').value;
+
+    if(idx === "") {
+        let catCount = assets.filter(a => a.cat === cat).length;
+        for(let i = 0; i < qty; i++) {
+            catCount++;
+            let locCode = loc.substring(0,3).toUpperCase();
+            if(loc === "Consultation") locCode = "CNS";
+            if(loc === "Drug Store") locCode = "DST";
+            const id = `${facility.initials}-${locCode}-${cat}-${catCount.toString().padStart(4, '0')}`;
+            assets.push({ id, name, model, serial: qty > 1 ? `${serial}-${i+1}` : serial, cond, loc, cat, notes });
+        }
+    } else { assets[idx] = {...assets[idx], name, model, serial, cond, notes}; }
+    localStorage.setItem('kyk_v20_db', JSON.stringify(assets));
+    closeModals(); renderAssets();
+}
+
+function renderAssets() {
+    const fLoc = document.getElementById('filterLoc').value, fCat = document.getElementById('filterCat').value, fCond = document.getElementById('filterCond').value;
+    const list = document.getElementById('assetList'); list.innerHTML = "";
+    document.getElementById('facNameDisplay').innerText = facility.name;
+    document.getElementById('facInfoDisplay').innerText = `${facility.location} | ${facility.level}`;
+    const baseRooms = ["Store", "Drug Store", "Pharmacy", "Consultation", "MCH", "OPD", "Lab", "Registry", "Kitchen"];
+    const customRooms = [...new Set(assets.map(a => a.loc))].filter(r => !baseRooms.includes(r));
+    document.getElementById('customRoomFilterGroup').innerHTML = customRooms.map(r => `<option value="${r}">${r}</option>`).join('');
+    const filtered = assets.filter(a => (fLoc === "ALL" || a.loc === fLoc) && (fCat === "ALL" || a.cat === fCat) && (fCond === "ALL" || a.cond === fCond));
+    document.getElementById('countTotal').innerText = assets.length;
+    document.getElementById('countInUse').innerText = assets.filter(a=>a.cond === 'Functional and in use').length;
+    document.getElementById('countStandby').innerText = assets.filter(a=>a.cond === 'Functional and not in use').length;
+    document.getElementById('countFaulty').innerText = assets.filter(a=>a.cond === 'Faulty').length;
+    document.getElementById('countRepair').innerText = assets.filter(a=>a.cond === 'Under repair').length;
+    document.getElementById('countObsolete').innerText = assets.filter(a=>a.cond === 'Obsolete').length;
+
+    filtered.forEach((a) => {
+        const realIdx = assets.indexOf(a);
+        list.innerHTML += `<div class="asset-card" style="border-left-color: ${a.cond === 'Functional and in use' ? '#2f855a' : '#cbd5e0'}">
+            <div style="flex:1"><span class="asset-id">${a.id}</span><div style="font-weight:bold; margin-top:3px;">${a.name}</div><div style="font-size:11px;">Room: ${a.loc} | S/N: ${a.serial || 'N/A'}</div></div>
+            <div style="display:flex; gap:4px;"><button class="btn btn-view" onclick="viewAsset(${realIdx})">👁️</button><button class="btn btn-edit" onclick="openAssetModal('EDIT', ${realIdx})">✏️</button><button class="btn btn-danger" onclick="deleteAsset(${realIdx})">🗑️</button></div></div>`;
+    });
+    return filtered;
+}
+
+function viewAsset(idx) {
+    const a = assets[idx];
+    document.getElementById('viewName').innerText = a.name; document.getElementById('viewId').innerText = a.id; document.getElementById('viewLoc').innerText = a.loc;
+    document.getElementById('viewModel').innerText = a.model || "N/A"; document.getElementById('viewSerial').innerText = a.serial || "N/A";
+    document.getElementById('viewStatus').innerText = a.cond; document.getElementById('viewNotesDisplay').innerText = a.notes || "No notes available";
+    const qrStr = `FACILITY: ${facility.name}\nID: ${a.id}\nNAME: ${a.name}\nROOM: ${a.loc}\nSTATUS: ${a.cond}\nNOTES: ${a.notes || 'None'}`;
+    document.getElementById('qrPayloadPreview').innerText = qrStr;
+    new QRious({ element: document.getElementById('qrCanvas'), value: qrStr, size: 180 });
+    document.getElementById('viewModal').classList.add('active');
+}
+
+function generateEnhancedPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    const groupType = document.getElementById('exportGroup').value;
+    const data = renderAssets();
+    
+    doc.setFontSize(18); doc.setTextColor(44, 62, 80);
+    doc.text(`Asset Audit Report`, 14, 20);
+    doc.setFontSize(10); doc.setTextColor(100);
+    doc.text(`Facility: ${facility.name} (${facility.level})`, 14, 26);
+    doc.text(`Generated: ${new Date().toLocaleDateString()} | Total Assets: ${data.length}`, 14, 32);
+    
+    let lastY = 40;
+    if (groupType === 'NONE') {
+        doc.autoTable({ startY: lastY, head: [['ID', 'Name', 'Location', 'Category', 'Condition']], body: data.map(a => [a.id, a.name, a.loc, a.cat, a.cond]), headStyles: { fillColor: [49, 130, 206] }, theme: 'grid' });
+    } else {
+        const groups = [...new Set(data.map(item => item[groupType]))].sort();
+        const stats = [];
+        groups.forEach(groupName => {
+            const groupData = data.filter(item => item[groupType] === groupName);
+            stats.push([groupName, groupData.length]);
+            if (lastY > 270) { doc.addPage(); lastY = 20; }
+            doc.setFontSize(12); doc.setTextColor(49, 130, 206); doc.setFont(undefined, 'bold');
+            doc.text(`${groupName.toUpperCase()} (${groupData.length} items)`, 14, lastY);
+            lastY += 5;
+            let headers = [['ID', 'Name', 'Model', 'Serial', 'Condition']];
+            let body = groupData.map(a => [a.id, a.name, a.model, a.serial, a.cond]);
+            if(groupType === 'cond') { headers = [['ID', 'Name', 'Location', 'Model', 'Serial']]; body = groupData.map(a => [a.id, a.name, a.loc, a.model, a.serial]); }
+            else if(groupType === 'loc') { headers = [['ID', 'Name', 'Category', 'Condition', 'Serial']]; body = groupData.map(a => [a.id, a.name, a.cat, a.cond, a.serial]); }
+            doc.autoTable({ startY: lastY, head: headers, body: body, theme: 'striped', headStyles: { fillColor: [100, 100, 100] }, margin: { left: 14 } });
+            lastY = doc.lastAutoTable.finalY + 15;
+        });
+        if (lastY > 250) doc.addPage();
+        doc.setFontSize(14); doc.setTextColor(0); doc.text("Summary Statistics", 14, doc.lastAutoTable.finalY + 15);
+        doc.autoTable({ startY: doc.lastAutoTable.finalY + 20, head: [['Group Name', 'Count']], body: stats, theme: 'plain', columnStyles: { 0: { fontStyle: 'bold' } } });
+    }
+    doc.save(`${facility.initials}_Audit_${groupType.toUpperCase()}.pdf`);
+    closeModals();
+}
+
+function deleteAsset(idx) { if(confirm("Delete asset?")) { assets.splice(idx, 1); localStorage.setItem('kyk_v20_db', JSON.stringify(assets)); renderAssets(); } }
+function saveFacility() { facility.name = document.getElementById('inFacName').value; facility.location = document.getElementById('inFacLoc').value; facility.level = document.getElementById('inFacLevel').value; facility.initials = document.getElementById('inFacInitials').value.toUpperCase(); localStorage.setItem('kyk_v20_fac', JSON.stringify(facility)); closeModals(); renderAssets(); }
+function openAssetModal(m, i = "") { document.getElementById('editIndex').value = i; if(m === 'EDIT') { const a = assets[i]; document.getElementById('modalTitle').innerText = "Edit Asset"; document.getElementById('bulkFields').style.display = "none"; document.getElementById('inName').value = a.name; document.getElementById('inModel').value = a.model; document.getElementById('inSerial').value = a.serial; document.getElementById('inCond').value = a.cond; document.getElementById('inNotes').value = a.notes; } else { document.getElementById('modalTitle').innerText = "Register Asset"; document.getElementById('bulkFields').style.display = "block"; document.getElementById('inQty').value = "1"; document.getElementById('inName').value = ""; document.getElementById('inModel').value = ""; document.getElementById('inSerial').value = ""; document.getElementById('inNotes').value = ""; } document.getElementById('assetModal').classList.add('active'); }
+function openExportModal() { document.getElementById('exportModal').classList.add('active'); }
+function openFacModal() { document.getElementById('inFacName').value = facility.name; document.getElementById('inFacLoc').value = facility.location; document.getElementById('inFacLevel').value = facility.level; document.getElementById('inFacInitials').value = facility.initials; document.getElementById('facModal').classList.add('active'); }
+function closeModals() { document.querySelectorAll('.modal').forEach(m => m.classList.remove('active')); }
+window.onload = renderAssets;
+</script>
+</body>
+</html>
